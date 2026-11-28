@@ -154,3 +154,9 @@ h1 { font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem); margin: 0; }
 .login-title { font-family: var(--display); font-size: 1.5rem; margin: 40px 0 0; }
 .login-card .lede { margin-top: 6px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Compress note under a file field (SizeNotice.jsx) */
+.size-notice { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface);
+  font-size: 0.875rem; color: var(--ink-2); display: grid; gap: 6px; }
+.size-notice p { margin: 0; }
+.size-notice-actions { display: flex; gap: 8px; }

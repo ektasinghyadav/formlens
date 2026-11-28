@@ -18,14 +18,17 @@ const storage = multer.diskStorage({
   filename: (req, file, cb) => cb(null, `${req.uploadPrefix ?? ''}${randomUUID()}`),
 });
 
+// 0.5 -> "512 KB", 5 -> "5 MB" (a limit under 1 MB is stored as a fraction of a megabyte)
+export const describeLimit = (mb) => (mb < 1 ? `${Math.round(mb * 1024)} KB` : `${mb} MB`);
+
 // makeUpload(5) -> middleware accepting one file named "file", at most 5 MB.
 // Too big -> HTTP 400 with a clear message (not Multer's default 500).
 export function makeUpload(maxFileSizeMB) {
-  const single = multer({ storage, limits: { fileSize: maxFileSizeMB * 1024 * 1024 } }).single('file');
+  const single = multer({ storage, limits: { fileSize: Math.round(maxFileSizeMB * 1024 * 1024) } }).single('file');
   return (req, res, next) => {
     single(req, res, (err) => {
       if (err?.code === 'LIMIT_FILE_SIZE') {
-        return res.status(400).json({ error: `File is too large (max ${maxFileSizeMB} MB)` });
+        return res.status(400).json({ error: `File is too large (max ${describeLimit(maxFileSizeMB)})` });
       }
       next(err);
     });
