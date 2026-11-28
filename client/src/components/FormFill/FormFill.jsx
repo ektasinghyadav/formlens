@@ -8,6 +8,8 @@ import { Link, useParams } from 'react-router-dom';
 import { createSession, getForm, getPublicForm, submitForm, uploadFile } from '../../api/forms.js';
 import { createTracker } from '../../tracker/eventTracker.js';
 import { validateAnswer } from './validate.js';
+import { canCompress, compressFile } from './compressFile.js';
+import SizeNotice from './SizeNotice.jsx';
 import ThemeToggle from '../ThemeToggle.jsx';
 
 // preview = the admin's "View form" page (/admin/forms/:id/view): the same page a respondent sees,
@@ -21,6 +23,8 @@ export default function FormFill({ preview = false }) {
   const [values, setValues] = useState({}); // field_id -> text
   const [files, setFiles] = useState({}); // field_id -> File
   const [errors, setErrors] = useState({}); // field_id -> message
+  const [tooBig, setTooBig] = useState(null); // { field, file, status } while the compress note is showing
+  const [notes, setNotes] = useState({}); // field_id -> compression message ("Compressing…", "Compressed 6 MB to 1 MB.")
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const formRef = useRef(null);
@@ -70,9 +74,26 @@ export default function FormFill({ preview = false }) {
     if (errors[field.field_id]) check(field, value, files[field.field_id]);
   }
 
+  const limitBytes = (field) => (field.validations?.maxFileSizeMB ?? 5) * 1024 * 1024;
+
+  // The file is kept. If it is over the limit and can be compressed (images, PDFs), a small note
+  // under the field offers a Compress button instead of doing it behind the person's back.
   function onFile(field, file) {
+    setNotes((n) => ({ ...n, [field.field_id]: '' }));
     setFiles((f) => ({ ...f, [field.field_id]: file }));
     check(field, '', file);
+    if (file && file.size > limitBytes(field) && canCompress(file)) setTooBig({ field, file, status: 'ask' });
+  }
+
+  async function compressChosen() {
+    const { field, file } = tooBig;
+    setTooBig({ field, file, status: 'working' });
+    const result = await compressFile(file, limitBytes(field));
+    if (result.file === file) { setTooBig({ field, file, status: 'failed' }); return; }
+    setFiles((f) => ({ ...f, [field.field_id]: result.file }));
+    setNotes((n) => ({ ...n, [field.field_id]: result.note }));
+    check(field, '', result.file);
+    setTooBig(null);
   }
 
   async function handleSubmit(e) {
@@ -191,7 +212,12 @@ export default function FormFill({ preview = false }) {
                   onChange={(e) => onChange(f, e.target.value)} onBlur={() => check(f, values[f.field_id], undefined)} />
               )}
 
-              {error && <p id={errId} role="alert" className="error" style={{ marginTop: 6 }}>Error: {error}</p>}
+              {notes[f.field_id] && <p role="status" className="hint" style={{ marginTop: 6 }}>{notes[f.field_id]}</p>}
+              {tooBig?.field.field_id === f.field_id && (
+                <SizeNotice file={tooBig.file} maxBytes={limitBytes(f)} status={tooBig.status}
+                  onCompress={compressChosen} onDismiss={() => setTooBig(null)} />
+              )}
+              {error && !(tooBig?.field.field_id === f.field_id && tooBig.status !== 'failed') && <p id={errId} role="alert" className="error" style={{ marginTop: 6 }}>Error: {error}</p>}
             </div>
           );
         })}

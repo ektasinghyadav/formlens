@@ -2,6 +2,8 @@
 // Plain function, no React. The server repeats every check (never trust the browser);
 // these exist so the person gets help immediately instead of after pressing Submit.
 
+import { formatSize } from './compressFile.js';
+
 // name@domain.tld: no spaces, one @, a dot in the domain, a last part of 2+ letters, no empty parts like "a..b"
 const EMAIL = /^[^\s@.]+(\.[^\s@.]+)*@[^\s@.]+(\.[^\s@.]+)*\.[A-Za-z]{2,}$/;
 const PHONE = /^\d{10}$/; // exactly 10 digits, nothing else
@@ -15,7 +17,7 @@ export function validateAnswer(field, value, file) {
   if (field.field_type === 'file') {
     if (!file) return field.is_required ? 'This field is required' : '';
     const max = rules.maxFileSizeMB ?? 5;
-    if (file.size > max * 1024 * 1024) return `The file is too large. The limit is ${max} MB.`;
+    if (file.size > max * 1024 * 1024) return `The file is too large. The limit is ${formatSize(max * 1024 * 1024)}.`;
     return '';
   }
 

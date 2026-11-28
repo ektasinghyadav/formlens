@@ -31,9 +31,21 @@ export function newField(type) {
     is_required: false,
     format: '',
     optionsText: '',
-    maxFileSizeMB: 5,
+    maxFileSizeMB: 5, // the number typed in the box; its unit is sizeUnit
+    sizeUnit: 'MB',
     ...DEFAULTS[type],
   };
+}
+
+// The server stores one number: megabytes (0.5 means 512 KB). The builder shows it as KB when it is
+// under 1 MB, otherwise as MB, so the admin can type "500 KB" or "2 MB".
+export function sizeForEditor(mb) {
+  return mb < 1 ? { maxFileSizeMB: String(Math.round(mb * 1024)), sizeUnit: 'KB' } : { maxFileSizeMB: String(mb), sizeUnit: 'MB' };
+}
+
+export function toMegabytes(value, unit) {
+  const n = Number(value);
+  return unit === 'KB' ? Math.round((n / 1024) * 1e6) / 1e6 : n;
 }
 
 export function fromApiField(f) {
@@ -46,7 +58,7 @@ export function fromApiField(f) {
     is_required: f.is_required,
     format: v.format || '',
     optionsText: (v.options || []).join('\n'),
-    maxFileSizeMB: v.maxFileSizeMB ?? 5,
+    ...sizeForEditor(v.maxFileSizeMB ?? 5),
   };
 }
 
@@ -56,7 +68,7 @@ function toApiField(f) {
   if (f.field_type === 'dropdown') {
     validations = { options: f.optionsText.split('\n').map((o) => o.trim()).filter(Boolean) };
   }
-  if (f.field_type === 'file') validations = { maxFileSizeMB: Number(f.maxFileSizeMB) };
+  if (f.field_type === 'file') validations = { maxFileSizeMB: toMegabytes(f.maxFileSizeMB, f.sizeUnit) };
   return {
     ...(f.field_id ? { field_id: f.field_id } : {}),
     field_type: f.field_type,

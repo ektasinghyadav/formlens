@@ -57,6 +57,7 @@ export default function FieldEditor({ field, index, total, onChange, onMove, onD
       {(field.field_type === 'email' || field.field_type === 'number') && (
         <p className="hint" style={{ margin: 0 }}>
           The answer is automatically checked to be {field.field_type === 'email' ? 'an email address' : 'a number'}.
+          {field.field_type === 'number' && ' Any number is accepted. For a phone number, use a Short text field set to "A phone number (10 digits)".'}
         </p>
       )}
       {field.field_type === 'dropdown' && (
@@ -68,10 +69,18 @@ export default function FieldEditor({ field, index, total, onChange, onMove, onD
       )}
       {field.field_type === 'file' && (
         <div>
-          <label htmlFor={id('size')} className="label">Largest file allowed (MB)</label>
-          <input id={id('size')} type="number" min="1" max="25" value={field.maxFileSizeMB}
-            onChange={(e) => onChange({ maxFileSizeMB: e.target.value })}
-            className="input" style={{ width: 96 }} />
+          <label htmlFor={id('size')} className="label">Largest file allowed</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input id={id('size')} type="number" min="1" max={field.sizeUnit === 'KB' ? 25600 : 25} value={field.maxFileSizeMB}
+              onChange={(e) => onChange({ maxFileSizeMB: e.target.value })}
+              className="input" style={{ width: 110 }} />
+            <select aria-label="Size unit" value={field.sizeUnit} onChange={(e) => onChange({ sizeUnit: e.target.value })}
+              className="select" style={{ width: 80 }}>
+              <option value="KB">KB</option>
+              <option value="MB">MB</option>
+            </select>
+          </div>
+          <p className="hint">Up to 25 MB. A respondent with a bigger image or PDF is offered a compress button.</p>
         </div>
       )}
       </div>

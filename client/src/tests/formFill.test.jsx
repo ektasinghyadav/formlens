@@ -6,8 +6,10 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import FormFill from '../components/FormFill/FormFill.jsx';
 import * as formsApi from '../api/forms.js';
 import { createTracker } from '../tracker/eventTracker.js';
+import { compressFile } from '../components/FormFill/compressFile.js';
 
 vi.mock('../api/forms.js');
+vi.mock('../components/FormFill/compressFile.js', async (orig) => ({ ...(await orig()), compressFile: vi.fn() })); // real shrinking needs a real browser canvas
 vi.mock('../tracker/eventTracker.js'); // the tracker has its own tests; here we only check FormFill starts and stops it
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
@@ -118,6 +120,55 @@ describe('inline validation (FR-2.2, NFR-4.2)', () => {
     const big = new File([new Uint8Array(2 * 1024 * 1024)], 'cv.pdf');
     fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [big] } });
     expect((await screen.findByRole('alert')).textContent).toMatch(/too large/);
+  });
+});
+
+describe('file too large: compress note', () => {
+  const choose = async (file) => {
+    open();
+    await screen.findByRole('heading', { name: 'Job application' });
+    fireEvent.change(screen.getByLabelText('Resume'), { target: { files: [file] } });
+  };
+  const big = (name, type) => new File([new Uint8Array(2 * 1024 * 1024)], name, { type });
+
+  it('shows a small note with the sizes (not the file name) and a Compress button for an image', async () => {
+    await choose(big('my-private-photo.png', 'image/png'));
+    expect(await screen.findByText('This file (2.0 MB) is bigger than the 1.0 MB limit.')).toBeTruthy();
+    expect(screen.queryByText(/my-private-photo/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Compress to fit' })).toBeTruthy();
+    expect(screen.queryByText(/The file is too large/)).toBeNull(); // the note replaces the duplicate error
+  });
+
+  it('compresses when the person presses the button, then says what happened', async () => {
+    const small = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
+    compressFile.mockResolvedValue({ file: small, note: 'Compressed 2.0 MB to 1 KB.' });
+    await choose(big('photo.png', 'image/png'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compress to fit' }));
+    expect(await screen.findByText('Compressed 2.0 MB to 1 KB.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Compress to fit' })).toBeNull());
+    expect(screen.queryByText(/The file is too large/)).toBeNull();
+    expect(compressFile).toHaveBeenCalledWith(expect.any(File), 1024 * 1024);
+  });
+
+  it('says so when it cannot get small enough, and keeps the size error', async () => {
+    compressFile.mockImplementation(async (file) => ({ file, note: '' }));
+    await choose(big('scan.pdf', 'application/pdf'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Compress to fit' }));
+    expect(await screen.findByText(/Could not make this file small enough/)).toBeTruthy();
+    expect(screen.getByText(/The file is too large/)).toBeTruthy();
+  });
+
+  it('Dismiss hides the note and brings back the normal size error', async () => {
+    await choose(big('photo.png', 'image/png'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('button', { name: 'Compress to fit' })).toBeNull();
+    expect(screen.getByText(/The file is too large/)).toBeTruthy();
+  });
+
+  it('shows no note for a file type that cannot be compressed, only the normal error', async () => {
+    await choose(big('cv.docx', 'application/msword'));
+    expect(await screen.findByText(/The file is too large/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Compress to fit' })).toBeNull();
   });
 });
 

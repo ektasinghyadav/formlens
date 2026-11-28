@@ -1,6 +1,6 @@
 // Unit tests for the Form Builder helpers. Requirements: FR-1.1, FR-1.2. (Sprint 2)
 import { describe, it, expect } from 'vitest';
-import { newField, fromApiField, toApiForm, moveItem } from '../components/FormBuilder/formModel.js';
+import { newField, fromApiField, toApiForm, moveItem, sizeForEditor, toMegabytes } from '../components/FormBuilder/formModel.js';
 
 describe('moveItem', () => {
   it('moves an item and does not change the original list', () => {
@@ -22,6 +22,22 @@ describe('new fields have valid starting values (NFR-4.1)', () => {
   });
   it('gives each new field its own key', () => {
     expect(newField('text').key).not.toBe(newField('text').key);
+  });
+});
+
+describe('file size unit (KB or MB)', () => {
+  it('saves KB as a fraction of a megabyte and shows it back as KB', () => {
+    const f = { ...newField('file'), maxFileSizeMB: '500', sizeUnit: 'KB' };
+    const sent = toApiForm('T', [f]).fields[0].validations.maxFileSizeMB;
+    expect(sent).toBeCloseTo(500 / 1024, 6);
+    expect(sizeForEditor(sent)).toEqual({ maxFileSizeMB: '500', sizeUnit: 'KB' });
+  });
+  it('keeps whole megabytes as MB', () => {
+    expect(toMegabytes('2', 'MB')).toBe(2);
+    expect(toMegabytes('1024', 'KB')).toBe(1);
+    expect(sizeForEditor(5)).toEqual({ maxFileSizeMB: '5', sizeUnit: 'MB' });
+    expect(fromApiField({ field_id: 'x', field_type: 'file', label: 'f', is_required: false, validations: { maxFileSizeMB: 0.25 } }))
+      .toMatchObject({ maxFileSizeMB: '256', sizeUnit: 'KB' });
   });
 });
 
